@@ -169,8 +169,7 @@ export class StaffService {
       throw new Error("Staff not found");
     }
 
-    // Prevent changing OWNER role if no other owner exists
-    if (role === "OWNER") {
+    if (staff.role === "OWNER" && role !== "OWNER") {
       const owners = await this.staffRepo.findByFuneralHome(
         staff.funeralHomeId,
       );
