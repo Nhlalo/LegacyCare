@@ -1,4 +1,3 @@
-// backend/tests/unit/payment.service.test.ts
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PaymentService } from "../PaymentService";
 import { IPaymentRepository } from "../../interfaces/IPaymentRepository";
@@ -21,6 +20,7 @@ describe("PaymentService", () => {
       findById: vi.fn(),
       update: vi.fn(),
       getTotalPaid: vi.fn(),
+      findByTransactionId: vi.fn(),
     };
 
     mockCaseRepo = {
