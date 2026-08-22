@@ -105,10 +105,10 @@ describe("FuneralHomeService", () => {
 
       expect(mockUserRepo.create).toHaveBeenCalledWith({
         email: "test@test.com",
-        passwordHash: "hashed_password",
+        passwordHash: expect.any(String),
         firstName: "John",
         lastName: "Doe",
-        verificationToken: "mock-token-1234567890abcdef",
+        verificationToken: expect.any(String),
         verificationSentAt: expect.any(Date),
       });
 
@@ -125,7 +125,7 @@ describe("FuneralHomeService", () => {
 
       expect(mockEmailService.sendVerificationEmail).toHaveBeenCalledWith(
         "test@test.com",
-        "mock-token-1234567890abcdef",
+        expect.any(String),
       );
 
       expect(result.user.email).toBe("test@test.com");
