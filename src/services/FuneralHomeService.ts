@@ -4,6 +4,7 @@ import { IUserRepository } from "../interfaces/IUserRepository";
 import { IFuneralHomeRepository } from "../interfaces/IFuneralHomeRepository";
 import { IStaffRepository } from "../interfaces/IStaffRepository";
 import { IEmailService } from "../interfaces/IEmailService";
+import { IInvitationLinkEmailTemplate } from "../interfaces/IEmailTemplate";
 import logger from "../lib/logger";
 
 export class FuneralHomeService {
@@ -12,6 +13,7 @@ export class FuneralHomeService {
     private funeralHomeRepo: IFuneralHomeRepository,
     private staffRepo: IStaffRepository,
     private emailService: IEmailService,
+    private emailTemplate: IInvitationLinkEmailTemplate,
   ) {}
 
   async register(
@@ -47,14 +49,17 @@ export class FuneralHomeService {
       lastName,
       verificationToken,
       verificationSentAt,
+      isEmailVerified: false,
     });
 
     const funeralHome = await this.funeralHomeRepo.create({ name, subdomain });
 
+    const invitationToken = crypto.randomBytes(32).toString("hex");
     await this.staffRepo.create({
       funeralHomeId: funeralHome.id,
       userId: user.id,
       role: "OWNER",
+      invitationToken,
     });
 
     await this.emailService.sendVerificationEmail(email, verificationToken);
@@ -97,33 +102,93 @@ export class FuneralHomeService {
     return this.staffRepo.findByFuneralHome(funeralHomeId);
   }
 
-  async inviteStaff(funeralHomeId: string, email: string, role: string) {
-    logger.info({ funeralHomeId, email, role }, "Staff invitation");
+  async inviteStaff(
+    funeralHomeId: string,
+    email: string,
+    role: string,
+    invitedBy: string,
+  ) {
+    logger.info({ funeralHomeId, email, role, invitedBy }, "Staff invitation");
 
-    // Check if user exists
-    const user = await this.userRepo.findByEmail(email);
+    let user = await this.userRepo.findByEmail(email);
+
     if (!user) {
-      // Create a pending invitation
-      // We'll handle this differently - for now, let's assume user exists
-      throw new Error("User not found. They need to register first.");
+      // Create pending user with invitation
+      const tempPassword = crypto.randomBytes(12).toString("hex");
+      const passwordHash = await bcrypt.hash(tempPassword, 12);
+      const invitationToken = crypto.randomBytes(32).toString("hex");
+      const invitationTokenExpiresAt = new Date();
+      invitationTokenExpiresAt.setDate(invitationTokenExpiresAt.getDate() + 7);
+
+      const funeralHome = await this.funeralHomeRepo.findById(funeralHomeId);
+
+      user = await this.userRepo.create({
+        email,
+        passwordHash,
+        firstName: "Pending",
+        lastName: "User",
+        invitationToken,
+        invitationTokenExpiresAt,
+        verificationToken: crypto.randomBytes(32).toString("hex"),
+        verificationSentAt: new Date(),
+        isEmailVerified: false,
+      });
+
+      const funeralHomeName = funeralHome?.name as string;
+      const subject = this.emailTemplate.getSubject(funeralHomeName);
+
+      const html = this.emailTemplate.html({
+        email,
+        token: invitationToken,
+        role,
+        funeralHomeName,
+      });
+
+      await this.emailService.sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+
+      logger.info(
+        { email, userId: user.id },
+        "Pending user created with invitation",
+      );
     }
 
     const existingStaff = await this.staffRepo.findByUserId(user.id);
+
     if (existingStaff) {
       throw new Error("User is already a staff member.");
     }
 
+    const invitationToken = crypto.randomBytes(32).toString("hex");
     const staff = await this.staffRepo.create({
       funeralHomeId,
       userId: user.id,
-      role,
+      role: role as any,
+      invitationToken,
     });
 
-    // Send invitation email
-    // In a real app, you'd send an email with a link to accept the invitation
-    // For now, we'll just log it
+    if (user.isEmailVerified) {
+      const funeralHomeName = staff.funeralHome.name;
+      const subject = this.emailTemplate.getSubject(funeralHomeName);
+
+      const html = this.emailTemplate.html({
+        email,
+        token: invitationToken,
+        role,
+        funeralHomeName,
+      });
+
+      await this.emailService.sendEmail({
+        to: email,
+        subject,
+        html,
+      });
+    }
 
     logger.info({ staffId: staff.id, userId: user.id }, "Staff invited");
-    return staff;
+    return { staff, user };
   }
 }
