@@ -11,11 +11,15 @@ export default function funeralHomeRoutes(container: Container): Router {
   );
   const authenticate = container.authMiddleware;
 
-  router.post("/register", requireStaff, ...funeralHomeController.register);
-  router.get("/", authenticate, ...funeralHomeController.getFuneralHome);
+  router.post("/register", ...funeralHomeController.register);
+  router.get(
+    "/",
+    authenticate,
+    requireStaff,
+    ...funeralHomeController.getFuneralHome,
+  );
   router.put(
     "/branding",
-    authenticate,
     authenticate,
     requireManager,
     ...funeralHomeController.updateBranding,
