@@ -108,11 +108,16 @@ export class Container {
 
   get funeralHomeService(): FuneralHomeService {
     if (!this._funeralHomeService) {
+      const frontendUrl = process.env.FRONTEND_URL!;
+
+      const emailTemplate = new InvitationEmailTemplate(frontendUrl);
+
       this._funeralHomeService = new FuneralHomeService(
         this.userRepo,
         this.funeralHomeRepo,
         this.staffRepo,
         this.emailService,
+        emailTemplate,
       );
     }
     return this._funeralHomeService;
