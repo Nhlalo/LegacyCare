@@ -78,6 +78,22 @@ export class StaffRepository implements IStaffRepository {
     });
   }
 
+  async findAllIncludingInactive(funeralHomeId: string) {
+    return this.prisma.staff.findMany({
+      where: { funeralHomeId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  }
   async create(data: {
     funeralHomeId: string;
     userId: string;
@@ -94,6 +110,9 @@ export class StaffRepository implements IStaffRepository {
         role: data.role,
         invitationToken: data.invitationToken,
         invitationTokenExpiresAt: expiresAt,
+      },
+      include: {
+        funeralHome: true,
       },
     });
   }
@@ -152,23 +171,6 @@ export class StaffRepository implements IStaffRepository {
           },
         },
       },
-    });
-  }
-
-  async findAllIncludingInactive(funeralHomeId: string) {
-    return this.prisma.staff.findMany({
-      where: { funeralHomeId },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
     });
   }
 }
