@@ -7,6 +7,7 @@ describe("FuneralHomeService", () => {
   let mockFuneralHomeRepo: any;
   let mockStaffRepo: any;
   let mockEmailService: any;
+  let mockEmailTemplate: any;
 
   beforeEach(() => {
     mockUserRepo = {
@@ -31,8 +32,11 @@ describe("FuneralHomeService", () => {
     mockStaffRepo = {
       findByUserId: vi.fn(),
       findByFuneralHome: vi.fn(),
+      findById: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      softDelete: vi.fn(),
+      reactivate: vi.fn(),
     };
 
     mockEmailService = {
@@ -41,11 +45,17 @@ describe("FuneralHomeService", () => {
       sendPasswordResetEmail: vi.fn(),
     };
 
+    mockEmailTemplate = {
+      getSubject: vi.fn().mockReturnValue("Invitation to Test Funeral Home"),
+      html: vi.fn().mockReturnValue("<html>Invitation email</html>"),
+    };
+
     funeralHomeService = new FuneralHomeService(
       mockUserRepo,
       mockFuneralHomeRepo,
       mockStaffRepo,
       mockEmailService,
+      mockEmailTemplate,
     );
   });
 
@@ -58,6 +68,14 @@ describe("FuneralHomeService", () => {
         lastName: "Doe",
         isEmailVerified: false,
         createdAt: new Date(),
+        updatedAt: new Date(),
+        passwordHash: "hashed",
+        verificationToken: "token",
+        verificationSentAt: new Date(),
+        resetPasswordToken: null,
+        resetPasswordSentAt: null,
+        failedLoginAttempts: 0,
+        lockoutUntil: null,
       };
 
       const mockFuneralHome = {
@@ -72,22 +90,11 @@ describe("FuneralHomeService", () => {
         updatedAt: new Date(),
       };
 
-      const mockStaff = {
-        id: "staff-123",
-        funeralHomeId: "fh-123",
-        userId: "user-123",
-        role: "OWNER",
-        invitedAt: new Date(),
-        acceptedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
       mockUserRepo.findByEmail.mockResolvedValue(null);
       mockFuneralHomeRepo.findBySubdomain.mockResolvedValue(null);
       mockUserRepo.create.mockResolvedValue(mockUser);
       mockFuneralHomeRepo.create.mockResolvedValue(mockFuneralHome);
-      mockStaffRepo.create.mockResolvedValue(mockStaff);
+      mockStaffRepo.create.mockResolvedValue({ id: "staff-123" });
       mockEmailService.sendVerificationEmail.mockResolvedValue(undefined);
 
       const result = await funeralHomeService.register(
@@ -103,14 +110,15 @@ describe("FuneralHomeService", () => {
         "test-funeral-home",
       );
 
-      expect(mockUserRepo.create).toHaveBeenCalledWith({
-        email: "test@test.com",
-        passwordHash: expect.any(String),
-        firstName: "John",
-        lastName: "Doe",
-        verificationToken: expect.any(String),
-        verificationSentAt: expect.any(Date),
-      });
+      expect(mockUserRepo.create).toHaveBeenCalled();
+      const createCall = mockUserRepo.create.mock.calls[0][0];
+      expect(createCall.email).toBe("test@test.com");
+      expect(createCall.firstName).toBe("John");
+      expect(createCall.lastName).toBe("Doe");
+      expect(createCall.passwordHash).toBeDefined();
+      expect(createCall.verificationToken).toBeDefined();
+      expect(createCall.verificationSentAt).toBeInstanceOf(Date);
+      expect(createCall.isEmailVerified).toBe(false);
 
       expect(mockFuneralHomeRepo.create).toHaveBeenCalledWith({
         name: "Test Funeral Home",
@@ -121,6 +129,7 @@ describe("FuneralHomeService", () => {
         funeralHomeId: "fh-123",
         userId: "user-123",
         role: "OWNER",
+        invitationToken: expect.any(String),
       });
 
       expect(mockEmailService.sendVerificationEmail).toHaveBeenCalledWith(
@@ -205,6 +214,14 @@ describe("FuneralHomeService", () => {
         lastName: "Doe",
         isEmailVerified: false,
         createdAt: new Date(),
+        updatedAt: new Date(),
+        passwordHash: "hashed",
+        verificationToken: "token",
+        verificationSentAt: new Date(),
+        resetPasswordToken: null,
+        resetPasswordSentAt: null,
+        failedLoginAttempts: 0,
+        lockoutUntil: null,
       };
 
       const mockFuneralHome = {
@@ -219,22 +236,11 @@ describe("FuneralHomeService", () => {
         updatedAt: new Date(),
       };
 
-      const mockStaff = {
-        id: "staff-123",
-        funeralHomeId: "fh-123",
-        userId: "user-123",
-        role: "OWNER",
-        invitedAt: new Date(),
-        acceptedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
       mockUserRepo.findByEmail.mockResolvedValue(null);
       mockFuneralHomeRepo.findBySubdomain.mockResolvedValue(null);
       mockUserRepo.create.mockResolvedValue(mockUser);
       mockFuneralHomeRepo.create.mockResolvedValue(mockFuneralHome);
-      mockStaffRepo.create.mockResolvedValue(mockStaff);
+      mockStaffRepo.create.mockResolvedValue({ id: "staff-123" });
       mockEmailService.sendVerificationEmail.mockResolvedValue(undefined);
 
       const result = await funeralHomeService.register(
@@ -398,6 +404,12 @@ describe("FuneralHomeService", () => {
         lockoutUntil: null,
       };
 
+      const mockFuneralHome = {
+        id: "fh-123",
+        name: "Test Funeral Home",
+        subdomain: "test-funeral-home",
+      };
+
       const mockStaff = {
         id: "staff-123",
         funeralHomeId: "fh-123",
@@ -407,26 +419,39 @@ describe("FuneralHomeService", () => {
         acceptedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
+        funeralHome: mockFuneralHome,
+        invitationToken: "some-token",
       };
 
       mockUserRepo.findByEmail.mockResolvedValue(mockUser);
       mockStaffRepo.findByUserId.mockResolvedValue(null);
-      mockStaffRepo.create.mockResolvedValue(mockStaff as any);
+      mockStaffRepo.create.mockResolvedValue(mockStaff);
+      mockEmailService.sendEmail.mockResolvedValue(undefined);
+      mockEmailTemplate.getSubject.mockReturnValue(
+        "Invitation to Test Funeral Home",
+      );
+      mockEmailTemplate.html.mockReturnValue("<html>Invitation email</html>");
 
       const result = await funeralHomeService.inviteStaff(
         "fh-123",
         "staff@test.com",
         "STAFF",
+        "inviter-123",
       );
 
       expect(mockUserRepo.findByEmail).toHaveBeenCalledWith("staff@test.com");
       expect(mockStaffRepo.findByUserId).toHaveBeenCalledWith("user-456");
+
       expect(mockStaffRepo.create).toHaveBeenCalledWith({
         funeralHomeId: "fh-123",
         userId: "user-456",
         role: "STAFF",
+        invitationToken: expect.any(String),
       });
-      expect(result.role).toBe("STAFF");
+
+      expect(result.staff.role).toBe("STAFF");
+      expect(result.user.id).toBe("user-456");
+      expect(mockEmailService.sendEmail).toHaveBeenCalled();
     });
 
     it("should invite a user with MANAGER role", async () => {
@@ -447,6 +472,12 @@ describe("FuneralHomeService", () => {
         lockoutUntil: null,
       };
 
+      const mockFuneralHome = {
+        id: "fh-123",
+        name: "Test Funeral Home",
+        subdomain: "test-funeral-home",
+      };
+
       const mockStaff = {
         id: "staff-123",
         funeralHomeId: "fh-123",
@@ -456,38 +487,98 @@ describe("FuneralHomeService", () => {
         acceptedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
+        funeralHome: mockFuneralHome,
+        invitationToken: "some-token",
       };
 
       mockUserRepo.findByEmail.mockResolvedValue(mockUser);
       mockStaffRepo.findByUserId.mockResolvedValue(null);
-      mockStaffRepo.create.mockResolvedValue(mockStaff as any);
+      mockStaffRepo.create.mockResolvedValue(mockStaff);
+      mockEmailService.sendEmail.mockResolvedValue(undefined);
+      mockEmailTemplate.getSubject.mockReturnValue(
+        "Invitation to Test Funeral Home",
+      );
+      mockEmailTemplate.html.mockReturnValue("<html>Invitation email</html>");
 
       const result = await funeralHomeService.inviteStaff(
         "fh-123",
         "manager@test.com",
         "MANAGER",
+        "inviter-123",
       );
 
       expect(mockStaffRepo.create).toHaveBeenCalledWith({
         funeralHomeId: "fh-123",
         userId: "user-456",
         role: "MANAGER",
+        invitationToken: expect.any(String),
       });
-      expect(result.role).toBe("MANAGER");
+
+      expect(result.staff.role).toBe("MANAGER");
+      expect(mockEmailService.sendEmail).toHaveBeenCalled();
     });
 
-    it("should throw error if user not found", async () => {
+    it("should create pending user and invite if user does not exist", async () => {
+      const mockFuneralHome = {
+        id: "fh-123",
+        name: "Test Funeral Home",
+        subdomain: "test-funeral-home",
+      };
+
+      const mockNewUser = {
+        id: "user-new",
+        email: "new@test.com",
+        firstName: "Pending",
+        lastName: "User",
+        isEmailVerified: false,
+        invitationToken: "invite-token",
+        invitationTokenExpiresAt: new Date(),
+        verificationToken: "verify-token",
+        verificationSentAt: new Date(),
+        passwordHash: "hashed",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        resetPasswordToken: null,
+        resetPasswordSentAt: null,
+        failedLoginAttempts: 0,
+        lockoutUntil: null,
+      };
+
+      const mockStaff = {
+        id: "staff-123",
+        funeralHomeId: "fh-123",
+        userId: "user-new",
+        role: "STAFF",
+        invitedAt: new Date(),
+        acceptedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        funeralHome: mockFuneralHome,
+        invitationToken: "some-token",
+      };
+
       mockUserRepo.findByEmail.mockResolvedValue(null);
+      mockFuneralHomeRepo.findById.mockResolvedValue(mockFuneralHome);
+      mockUserRepo.create.mockResolvedValue(mockNewUser);
+      mockStaffRepo.findByUserId.mockResolvedValue(null);
+      mockStaffRepo.create.mockResolvedValue(mockStaff);
+      mockEmailService.sendEmail.mockResolvedValue(undefined);
+      mockEmailTemplate.getSubject.mockReturnValue(
+        "Invitation to Test Funeral Home",
+      );
+      mockEmailTemplate.html.mockReturnValue("<html>Invitation email</html>");
 
-      await expect(
-        funeralHomeService.inviteStaff(
-          "fh-123",
-          "nonexistent@test.com",
-          "STAFF",
-        ),
-      ).rejects.toThrow("User not found. They need to register first.");
+      const result = await funeralHomeService.inviteStaff(
+        "fh-123",
+        "new@test.com",
+        "STAFF",
+        "inviter-123",
+      );
 
-      expect(mockStaffRepo.create).not.toHaveBeenCalled();
+      expect(mockUserRepo.create).toHaveBeenCalled();
+      expect(mockStaffRepo.create).toHaveBeenCalled();
+      expect(result.staff.role).toBe("STAFF");
+      expect(mockEmailService.sendEmail).toHaveBeenCalled();
     });
 
     it("should throw error if user is already a staff member", async () => {
@@ -521,7 +612,12 @@ describe("FuneralHomeService", () => {
       } as any);
 
       await expect(
-        funeralHomeService.inviteStaff("fh-123", "staff@test.com", "STAFF"),
+        funeralHomeService.inviteStaff(
+          "fh-123",
+          "staff@test.com",
+          "STAFF",
+          "inviter-123",
+        ),
       ).rejects.toThrow("User is already a staff member.");
 
       expect(mockStaffRepo.create).not.toHaveBeenCalled();
