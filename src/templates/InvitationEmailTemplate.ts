@@ -12,7 +12,7 @@ export class InvitationEmailTemplate implements IInvitationLinkEmailTemplate {
     token: string;
     role: string;
     tempPassword?: string;
-    funeralHomeName: string;
+    funeralHomeName?: string;
   }): string {
     const acceptLink = `${this.frontendUrl}/accept-invite?token=${data.token}`;
     return `
