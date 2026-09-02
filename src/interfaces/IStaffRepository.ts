@@ -1,8 +1,8 @@
-import { Staff } from "../../generated/prisma";
-import { StaffWithUser } from "../types";
+import { Staff, FuneralHome } from "../../generated/prisma";
+import { StaffWithUser, StaffWithUserAndFuneralHome } from "../types";
 
 export interface IStaffRepository {
-  findByUserId(userId: string): Promise<Staff | null>;
+  findByUserId(userId: string): Promise<StaffWithUserAndFuneralHome | null>;
   findByFuneralHome(funeralHomeId: string): Promise<Staff[]>;
   findById(id: string): Promise<Staff | null>;
   findByInvitationToken(token: string): Promise<Staff | null>;
@@ -11,7 +11,11 @@ export interface IStaffRepository {
     userId: string;
     role: string;
     invitationToken: string;
-  }): Promise<Staff>;
+  }): Promise<
+    Staff & {
+      funeralHome: FuneralHome;
+    }
+  >;
   update(id: string, data: Partial<Staff>): Promise<Staff>;
   softDelete(id: string): Promise<StaffWithUser>;
   reactivate(id: string): Promise<StaffWithUser>;
