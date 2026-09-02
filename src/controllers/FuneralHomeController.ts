@@ -115,11 +115,12 @@ export class FuneralHomeController {
     async (req: Request, res: Response) => {
       try {
         const authReq = req as AuthRequest;
-        const { email, role } = req.body;
+        const { email, role, invitedBy } = req.body;
         const result = await this.funeralHomeService.inviteStaff(
           authReq.funeralHomeId,
           email,
           role,
+          invitedBy,
         );
 
         res.json({
