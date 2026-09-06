@@ -14,8 +14,8 @@ export type StaffWithUserAndFuneralHome = Staff & {
 
 export interface AuthRequest extends Request {
   userId: string;
-  funeralHomeId: string;
-  staffRole: string;
+  funeralHomeId?: string;
+  staffRole?: string;
   userEmail: string;
   userFirstName: string;
   userLastName: string;
