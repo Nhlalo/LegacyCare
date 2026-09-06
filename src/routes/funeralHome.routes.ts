@@ -11,7 +11,7 @@ export default function funeralHomeRoutes(container: Container): Router {
   );
   const authenticate = container.authMiddleware;
 
-  router.post("/register", ...funeralHomeController.register);
+  router.post("/register", authenticate, ...funeralHomeController.register);
   router.get(
     "/",
     authenticate,
