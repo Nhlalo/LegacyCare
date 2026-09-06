@@ -36,7 +36,6 @@ export const createAuthMiddleware = (authService: AuthService) => {
         });
       }
 
-      // The route /api/funeral-homes/register should not require staff
       const isFuneralHomeRegistration =
         req.originalUrl === "/api/funeral-homes/register" ||
         req.path === "/register" ||
@@ -44,7 +43,6 @@ export const createAuthMiddleware = (authService: AuthService) => {
           req.method === "POST");
 
       if (!isFuneralHomeRegistration) {
-        // ✅ Only check staff for non-registration routes
         if (!userData.staff) {
           return res.status(403).json({
             success: false,
