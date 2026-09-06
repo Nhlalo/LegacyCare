@@ -16,58 +16,37 @@ export class FuneralHomeService {
     private emailTemplate: IInvitationLinkEmailTemplate,
   ) {}
 
-  async register(
-    name: string,
-    email: string,
-    password: string,
-    firstName: string,
-    lastName: string,
-  ) {
-    logger.info({ name, email }, "Funeral home registration");
+  // backend/src/services/FuneralHomeService.ts
+  async register(name: string, userId: string) {
+    logger.info({ name, userId }, "Registering funeral home for existing user");
 
-    const existingUser = await this.userRepo.findByEmail(email);
-    if (existingUser) {
-      throw new Error("User already exists. Please login.");
+    // ✅ Verify user exists
+    const user = await this.userRepo.findById(userId);
+    if (!user) {
+      throw new Error("User not found.");
     }
 
+    // ✅ Check if user already has a funeral home
+    const existingStaff = await this.staffRepo.findByUserId(userId);
+    if (existingStaff) {
+      throw new Error("User already has a funeral home.");
+    }
+
+    // ✅ Create funeral home
     const subdomain = name.toLowerCase().replace(/[^a-z0-9]/g, "-");
-    const existing = await this.funeralHomeRepo.findBySubdomain(subdomain);
-    if (existing) {
-      throw new Error(
-        "Business name already taken. Please choose a different name.",
-      );
+    const existingFuneralHome =
+      await this.funeralHomeRepo.findBySubdomain(subdomain);
+    if (existingFuneralHome) {
+      throw new Error("Business name already taken.");
     }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-    const verificationToken = crypto.randomBytes(32).toString("hex");
-    const verificationSentAt = new Date();
-
-    const user = await this.userRepo.create({
-      email,
-      passwordHash,
-      firstName,
-      lastName,
-      verificationToken,
-      verificationSentAt,
-      isEmailVerified: false,
-    });
 
     const funeralHome = await this.funeralHomeRepo.create({ name, subdomain });
 
-    const invitationToken = crypto.randomBytes(32).toString("hex");
-    await this.staffRepo.create({
+    await this.staffRepo.createWithoutToken({
       funeralHomeId: funeralHome.id,
       userId: user.id,
       role: "OWNER",
-      invitationToken,
     });
-
-    await this.emailService.sendVerificationEmail(email, verificationToken);
-
-    logger.info(
-      { userId: user.id, funeralHomeId: funeralHome.id },
-      "Funeral home registered",
-    );
 
     return {
       user: {
@@ -75,7 +54,6 @@ export class FuneralHomeService {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
-        isEmailVerified: user.isEmailVerified,
       },
       funeralHome: {
         id: funeralHome.id,
@@ -84,7 +62,6 @@ export class FuneralHomeService {
       },
     };
   }
-
   async updateBranding(
     funeralHomeId: string,
     data: { primaryColor?: string; secondaryColor?: string; logoUrl?: string },
@@ -151,12 +128,12 @@ export class FuneralHomeService {
       });
 
       logger.info(
-        { email, userId: user.id },
+        { email, userId: user!.id },
         "Pending user created with invitation",
       );
     }
 
-    const existingStaff = await this.staffRepo.findByUserId(user.id);
+    const existingStaff = await this.staffRepo.findByUserId(user!.id);
 
     if (existingStaff) {
       throw new Error("User is already a staff member.");
@@ -165,12 +142,12 @@ export class FuneralHomeService {
     const invitationToken = crypto.randomBytes(32).toString("hex");
     const staff = await this.staffRepo.create({
       funeralHomeId,
-      userId: user.id,
+      userId: user!.id,
       role: role as any,
       invitationToken,
     });
 
-    if (user.isEmailVerified) {
+    if (user!.isEmailVerified) {
       const funeralHomeName = staff.funeralHome.name;
       const subject = this.emailTemplate.getSubject(funeralHomeName);
 
@@ -188,7 +165,7 @@ export class FuneralHomeService {
       });
     }
 
-    logger.info({ staffId: staff.id, userId: user.id }, "Staff invited");
+    logger.info({ staffId: staff.id, userId: user!.id }, "Staff invited");
     return { staff, user };
   }
 }
