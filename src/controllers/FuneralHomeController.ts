@@ -16,14 +16,10 @@ export class FuneralHomeController {
     validate(registerFuneralHomeSchema),
     async (req: Request<{}, {}, RegisterFuneralHomeInput>, res: Response) => {
       try {
-        const { name, email, password, firstName, lastName } = req.body;
-        const result = await this.funeralHomeService.register(
-          name,
-          email,
-          password,
-          firstName,
-          lastName,
-        );
+        const { name } = req.body;
+        const userId = (req as AuthRequest).userId;
+
+        const result = await this.funeralHomeService.register(name, userId);
 
         res.status(201).json({
           success: true,
@@ -46,7 +42,7 @@ export class FuneralHomeController {
       try {
         const authReq = req as AuthRequest;
         const funeralHome = await this.funeralHomeService.getFuneralHome(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
         );
 
         res.json({
@@ -69,7 +65,7 @@ export class FuneralHomeController {
       try {
         const authReq = req as AuthRequest;
         const result = await this.funeralHomeService.updateBranding(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           req.body,
         );
 
@@ -93,7 +89,7 @@ export class FuneralHomeController {
       try {
         const authReq = req as AuthRequest;
         const staff = await this.funeralHomeService.getStaff(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
         );
 
         res.json({
@@ -117,7 +113,7 @@ export class FuneralHomeController {
         const authReq = req as AuthRequest;
         const { email, role, invitedBy } = req.body;
         const result = await this.funeralHomeService.inviteStaff(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           email,
           role,
           invitedBy,
