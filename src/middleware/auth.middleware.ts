@@ -36,27 +36,42 @@ export const createAuthMiddleware = (authService: AuthService) => {
         });
       }
 
-      if (!userData.staff) {
-        return res.status(403).json({
-          success: false,
-          error: "You do not have permission to access this resource.",
-        });
-      }
+      // The route /api/funeral-homes/register should not require staff
+      const isFuneralHomeRegistration =
+        req.originalUrl === "/api/funeral-homes/register" ||
+        req.path === "/register" ||
+        (req.originalUrl.includes("/funeral-homes/register") &&
+          req.method === "POST");
 
-      if (!userData.funeralHomeId) {
-        return res.status(403).json({
-          success: false,
-          error: "You are not associated with a funeral home.",
-        });
+      if (!isFuneralHomeRegistration) {
+        // ✅ Only check staff for non-registration routes
+        if (!userData.staff) {
+          return res.status(403).json({
+            success: false,
+            error: "You do not have permission to access this resource.",
+          });
+        }
+
+        if (!userData.funeralHomeId) {
+          return res.status(403).json({
+            success: false,
+            error: "You are not associated with a funeral home.",
+          });
+        }
       }
 
       const authReq = req as AuthRequest;
       authReq.userId = userData.user.id;
-      authReq.funeralHomeId = userData.funeralHomeId;
-      authReq.staffRole = userData.staff.role;
+
       authReq.userEmail = userData.user.email;
       authReq.userFirstName = userData.user.firstName;
       authReq.userLastName = userData.user.lastName;
+      if (userData.staff) {
+        authReq.staffRole = userData.staff.role;
+        if (userData.funeralHomeId) {
+          authReq.funeralHomeId = userData.funeralHomeId;
+        }
+      }
 
       logger.debug(
         {
