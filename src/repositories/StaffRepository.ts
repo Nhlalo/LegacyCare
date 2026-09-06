@@ -117,6 +117,36 @@ export class StaffRepository implements IStaffRepository {
     });
   }
 
+  // Create staff without invitation token (for owners)
+  async createWithoutToken(data: {
+    funeralHomeId: string;
+    userId: string;
+    role: string;
+  }) {
+    return this.prisma.staff.create({
+      data: {
+        funeralHomeId: data.funeralHomeId,
+        userId: data.userId,
+        role: data.role as Role,
+        invitedAt: new Date(),
+        acceptedAt: new Date(), // Auto-accept for owners
+        invitationToken: null,
+        invitationTokenExpiresAt: null,
+      },
+      include: {
+        funeralHome: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
   async update(id: string, data: Partial<any>) {
     return this.prisma.staff.update({
       where: { id },
