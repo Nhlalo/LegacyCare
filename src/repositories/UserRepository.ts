@@ -49,7 +49,7 @@ export class UserRepository implements IUserRepository {
     verificationToken: string;
     verificationSentAt: Date;
     isEmailVerified: boolean;
-  }): Promise<User> {
+  }) {
     return this.prisma.user.create({
       data,
     });
