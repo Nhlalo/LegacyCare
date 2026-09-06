@@ -16,6 +16,11 @@ export interface IStaffRepository {
       funeralHome: FuneralHome;
     }
   >;
+  createWithoutToken(data: {
+    funeralHomeId: string;
+    userId: string;
+    role: string;
+  }): Promise<Staff>;
   update(id: string, data: Partial<Staff>): Promise<Staff>;
   softDelete(id: string): Promise<StaffWithUser>;
   reactivate(id: string): Promise<StaffWithUser>;
