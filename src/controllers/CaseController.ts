@@ -21,7 +21,7 @@ export class CaseController {
       try {
         const authReq = req as AuthRequest;
         const result = await this.caseService.createAtNeedCase(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           req.body,
         );
 
@@ -46,7 +46,7 @@ export class CaseController {
       try {
         const authReq = req as AuthRequest;
         const result = await this.caseService.createPreNeedCase(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           req.body,
         );
 
@@ -69,7 +69,9 @@ export class CaseController {
     async (req: Request, res: Response) => {
       try {
         const authReq = req as AuthRequest;
-        const cases = await this.caseService.getCases(authReq.funeralHomeId);
+        const cases = await this.caseService.getCases(
+          authReq.funeralHomeId as string,
+        );
 
         res.json({
           success: true,

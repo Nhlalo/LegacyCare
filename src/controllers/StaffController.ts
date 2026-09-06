@@ -24,7 +24,7 @@ export class StaffController {
         const includeInactive = req.body.includeInactive || false;
 
         const staff = await this.staffService.getStaff(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           includeInactive,
         );
 
@@ -50,7 +50,7 @@ export class StaffController {
         const { email, role } = req.body;
 
         const result = await this.staffService.inviteStaff(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           email,
           role,
           authReq.userId,

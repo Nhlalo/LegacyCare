@@ -10,7 +10,7 @@ export class DashboardController {
       try {
         const authReq = req as AuthRequest;
         const overview = await this.dashboardService.getOverview(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
         );
 
         res.json({
@@ -36,7 +36,7 @@ export class DashboardController {
         const authReq = req as AuthRequest;
         const period = req.query.period || "monthly";
         const report = await this.dashboardService.getRevenueReport(
-          authReq.funeralHomeId,
+          authReq.funeralHomeId as string,
           period,
         );
 
